@@ -60,6 +60,11 @@
                 <option value="fixed">Fixed</option>
               </select>
             </div>
+
+            <div class="flex items-center space-x-2">
+              <input id="modal_phone_shared" type="checkbox" v-model="localNewPhone.shared" class="h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500" />
+              <label for="modal_phone_shared" class="text-sm text-gray-700">Shared (Admins can subscribe)</label>
+            </div>
           </div>
 
           <!-- Action Buttons -->
@@ -105,7 +110,8 @@ export default {
     const localNewPhone = ref({
       name: "",
       number: "",
-      type: "mobile"
+      type: "mobile",
+      shared: false
     })
 
     // Reset form when modal becomes visible
@@ -114,7 +120,8 @@ export default {
         localNewPhone.value = {
           name: "",
           number: "",
-          type: "mobile"
+          type: "mobile",
+          shared: false
         }
       }
     })

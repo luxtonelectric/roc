@@ -106,12 +106,7 @@ export default class CallFactory {
     // Create an actual CallRequest instance for P2P calls so state transitions work correctly
     const receiverList = Array.isArray(receivers) ? receivers : [receivers];
     const call = new CallRequest(sender, receiverList, level, CALL_TYPES.P2P);
-    // Attach options if present
-    call.options = {
-      allowCallWaiting: true,
-      enableAutoAnswer: false,
-      ...options
-    };
+
     return call;
   }
 

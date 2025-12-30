@@ -108,7 +108,9 @@ export default class PhoneManager {
 
     // Create a phone for Control
     // TODO: Add ability to configure additional phones for the Sim.
-    this.phones.push(new Phone(sim.id + PhoneManager.CONTROL_SUFFIX, sim.name + ' Control', Phone.TYPES.FIXED, new Location(sim.id)));
+    const controlPhone = new Phone(sim.id + PhoneManager.CONTROL_SUFFIX, sim.name + ' Control', Phone.TYPES.FIXED, new Location(sim.id));
+    controlPhone.setShared(true);
+    this.phones.push(controlPhone);
 
     this.sims.push(sim);
     return sim.panels;
@@ -151,9 +153,10 @@ export default class PhoneManager {
    * @param {boolean} hidden 
    * @returns {Phone | undefined}
    */
-  generatePhoneForPerson(number, name, type=Phone.TYPES.MOBILE, location = null, hidden=false) {
+  generatePhoneForPerson(number, name, type=Phone.TYPES.MOBILE, location = null, hidden=false, shared=false) {
     if(number && !this.phones.some(p => p.getId() === number)) {
       const phone = new Phone(number, name, type, location, hidden)
+      phone.setShared(Boolean(shared))
       this.phones.push(phone);
       return phone;
     }else {
@@ -314,6 +317,40 @@ export default class PhoneManager {
 
   getAllPhones() {
     return this.phones.map(p => p.toAdminView());
+  }
+
+  /**
+   * Subscribe admin to phone
+   * @param {Phone} phone
+   * @param {string} discordId
+   */
+  subscribePhone(phone, discordId) {
+    if (!phone || !discordId) return false;
+    if (typeof phone.subscribe === 'function') phone.subscribe(discordId);
+    return true;
+  }
+
+  /**
+   * Unsubscribe admin from phone
+   * @param {Phone} phone
+   * @param {string} discordId
+   */
+  unsubscribePhone(phone, discordId) {
+    if (!phone || !discordId) return false;
+    if (typeof phone.unsubscribe === 'function') phone.unsubscribe(discordId);
+    return true;
+  }
+
+  /**
+   * Return admin-facing phone list with per-admin subscription flag
+   * @param {string} discordId
+   */
+  getAdminPhoneList(discordId) {
+    return this.phones.map(p => {
+      const v = p.toAdminView();
+      v.isSubscribed = typeof p.hasSubscriber === 'function' ? p.hasSubscriber(discordId) : false;
+      return v;
+    });
   }
 
   /**
@@ -490,80 +527,97 @@ export default class PhoneManager {
     if (!phone) {
       return null;
     }
-    
+
     const location = phone.getLocation();
     if (!location) {
       return null;
     }
-    
+
+    // Return canonical keys expected by callers (simId / panelId)
     return {
-      sim: location.simId,
-      panel: location.panelId
+      simId: location.simId,
+      panelId: location.panelId
     };
   }
 
   /**
-   * Find all phones in the same location (sim + panel)
-   * @param {Object} location Location object with sim and panel properties
+   * Find all phones in the same location (simId + panelId)
+   * Accepts location objects with either {sim, panel} or {simId, panelId} keys
+   * @param {Object} location Location object with sim/simId and panel/panelId properties
    * @returns {Phone[]} Array of phones in the same location
    */
   getPhonesInSameLocation(location) {
-    if (!location || !location.sim || !location.panel) {
+    if (!location) {
       return [];
     }
-    
+
+    const sim = location.simId || location.sim;
+    const panel = location.panelId || location.panel;
+
+    if (!sim || !panel) {
+      return [];
+    }
+
     return this.phones.filter(phone => {
       const phoneLocation = phone.getLocation();
       if (!phoneLocation) {
         return false;
       }
-      
-      return phoneLocation.simId === location.sim && 
-             phoneLocation.panelId === location.panel;
+
+      return phoneLocation.simId === sim && 
+             phoneLocation.panelId === panel;
     });
   }
 
   /**
    * Find phones in neighboring panels within the same simulation
-   * @param {Object} location Location object with sim and panel properties
+   * Accepts location objects with either {sim, panel} or {simId, panelId} keys
+   * @param {Object} location Location object with sim/simId and panel/panelId properties
    * @returns {Phone[]} Array of phones in neighboring panels
    */
   getNeighboringPanelPhones(location) {
-    if (!location || !location.sim || !location.panel) {
+    if (!location) {
       return [];
     }
-    
+
+    const simId = location.simId || location.sim;
+    const panelId = location.panelId || location.panel;
+
+    if (!simId || !panelId) {
+      return [];
+    }
+
     // Find the simulation to get panel neighbor information
-    const sim = this.sims.find(s => s.id === location.sim);
+    const sim = this.sims.find(s => s.id === simId);
     if (!sim) {
       return [];
     }
-    
+
     // Find the panel to get its neighbors
-    const panel = sim.panels.find(p => p.id === location.panel);
+    const panel = sim.panels.find(p => p.id === panelId);
     if (!panel || !panel.neighbours) {
       return [];
     }
-    
+
     const neighboringPhones = [];
-    
+
     // For each neighbor panel, find phones in that location
     panel.neighbours.forEach(neighbor => {
-      if (neighbor.simId === location.sim && neighbor.panelId !== location.panel) {
+      if (neighbor.simId === simId && neighbor.panelId !== panelId) {
         const neighborPhones = this.phones.filter(phone => {
           const phoneLocation = phone.getLocation();
           if (!phoneLocation) {
             return false;
           }
-          
+
           return phoneLocation.simId === neighbor.simId && 
                  phoneLocation.panelId === neighbor.panelId;
         });
-        
+
         neighboringPhones.push(...neighborPhones);
       }
     });
-    
+
     return neighboringPhones;
   }
 

@@ -31,3 +31,35 @@ test('check phone location', () => {
   phone.setLocation(location)
   expect(phone.getLocation()).toBe(location);
 })
+
+// New tests for shared/subscribable phones
+
+test('shared flag default and subscription methods', () => {
+  const phone = new Phone('id','name',Phone.TYPES.FIXED);
+  // default not shared
+  expect(typeof phone.isShared).toBe('function');
+  expect(phone.isShared()).toBe(false);
+
+  phone.setShared(true);
+  expect(phone.isShared()).toBe(true);
+
+  // subscribe/unsubscribe
+  phone.subscribe('adminA');
+  phone.subscribe('adminB');
+  expect(phone.getSubscribers().length).toBe(2);
+  expect(phone.hasSubscriber('adminA')).toBe(true);
+  expect(phone.hasSubscriber('adminB')).toBe(true);
+
+  phone.unsubscribe('adminA');
+  expect(phone.hasSubscriber('adminA')).toBe(false);
+  expect(phone.getSubscribers().length).toBe(1);
+});
+
+test('toAdminView includes shared and subscriberCount', () => {
+  const phone = new Phone('id','name',Phone.TYPES.FIXED);
+  phone.setShared(true);
+  phone.subscribe('adminA');
+  const view = phone.toAdminView();
+  expect(view.shared).toBe(true);
+  expect(view.subscriberCount).toBe(1);
+});

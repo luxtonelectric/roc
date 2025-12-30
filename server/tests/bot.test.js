@@ -1,5 +1,6 @@
 import { jest } from '@jest/globals';
 import EventEmitter from 'events';
+import { Events } from 'discord.js';
 import DiscordBot from '../src/bot.js';
 
 // Silence console
@@ -25,7 +26,7 @@ describe('DiscordBot event handlers', () => {
     const reply = jest.fn();
     const message = { content: '!ping', reply };
 
-    mockClient.emit('messageCreate', message);
+    mockClient.emit(Events.MessageCreate, message);
 
     expect(reply).toHaveBeenCalledWith('Pong!');
 
@@ -37,7 +38,7 @@ describe('DiscordBot event handlers', () => {
 
     bot.updateVoiceChannels = jest.fn().mockResolvedValue();
 
-    mockClient.emit('ready');
+    mockClient.emit(Events.ClientReady);
 
     // Allow async handler to run
     await new Promise(resolve => setImmediate(resolve));
@@ -54,7 +55,7 @@ describe('DiscordBot event handlers', () => {
     bot.attachEventHandlers();
     bot.detachEventHandlers();
 
-    mockClient.emit('ready');
+    mockClient.emit(Events.ClientReady);
 
     expect(spyReady).not.toHaveBeenCalled();
   });

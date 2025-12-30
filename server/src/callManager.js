@@ -390,9 +390,22 @@ export default class CallManager {
    */
   sendCallQueueUpdateToPhones(receivers) {
     receivers.forEach((phone) => {
-      const queue = this.getCallQueueForPhone(phone);
-      const emittableQueue = queue.map((r) => r.toEmittable());
-      this.io.to(phone.getDiscordId()).emit('callQueueUpdate', { 'phoneId': phone.getId(), 'queue': emittableQueue });
+      // If this is a shared phone, emit queue updates to each subscriber for each of their phones
+      if (phone && typeof phone.isShared === 'function' && phone.isShared && phone.isShared()) {
+        const subscribers = typeof phone.getSubscribers === 'function' ? phone.getSubscribers() : [];
+        subscribers.forEach((discordId) => {
+          const subscriberPhones = this.phoneManager.getPhonesForDiscordId(discordId) || [];
+          subscriberPhones.forEach((sp) => {
+            const queue = this.getCallQueueForPhone(sp);
+            const emittableQueue = queue.map((r) => r.toEmittable());
+            this.io.to(discordId).emit('callQueueUpdate', { phoneId: sp.getId(), queue: emittableQueue });
+          });
+        });
+      } else {
+        const queue = this.getCallQueueForPhone(phone);
+        const emittableQueue = queue.map((r) => r.toEmittable());
+        if (phone && phone.getDiscordId()) this.io.to(phone.getDiscordId()).emit('callQueueUpdate', { 'phoneId': phone.getId(), 'queue': emittableQueue });
+      }
     });
   }
 

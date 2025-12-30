@@ -6,7 +6,8 @@ export function usePhoneManagement(socket, gameState, showError, showSuccess) {
   const newPhone = ref({
     name: "",
     number: "",
-    type: "mobile"
+    type: "mobile",
+    shared: false
   })
 
   const filteredPhones = computed(() => {
@@ -51,6 +52,7 @@ export function usePhoneManagement(socket, gameState, showError, showSuccess) {
     const phone = { ...newPhone.value }
     phone.location = null
     phone.hidden = false
+    phone.shared = Boolean(newPhone.value.shared)
     
     socket.emit("createPhone", phone)
     

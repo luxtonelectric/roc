@@ -11,18 +11,23 @@ export function createFakeDiscordClient() {
         members: {
           fetch: async (discordId) => {
             // return a member object with voice props
-            const member = members.get(discordId) || {
-              id: discordId,
-              voice: {
-                channel: { id: null },
-                // setChannel mimics discord.js voice update
-                setChannel: async function (channelId) {
-                  this.channel = { id: channelId };
-                  return this;
+            let member = members.get(discordId);
+            if (!member) {
+              member = {
+                id: discordId,
+                displayName: discordId,
+                displayAvatarURL: () => `https://avatar/${discordId}`,
+                voice: {
+                  channel: { id: null },
+                  // setChannel mimics discord.js voice update
+                  setChannel: async function (channelId) {
+                    this.channel = { id: channelId };
+                    return this;
+                  }
                 }
-              }
-            };
-            members.set(discordId, member);
+              };
+              members.set(discordId, member);
+            }
             return member;
           }
         },
@@ -47,7 +52,10 @@ export function createFakeDiscordClient() {
     // helpers to pre-populate test data
     __helpers: {
       setMemberVoiceChannel(discordId, channelId) {
-        const m = members.get(discordId) || { id: discordId, voice: { channel: { id: null }, setChannel: async function (c) { this.channel = { id: c }; return this; } } };
+        let m = members.get(discordId);
+        if (!m) {
+          m = { id: discordId, displayName: discordId, displayAvatarURL: () => `https://avatar/${discordId}`, voice: { channel: { id: null }, setChannel: async function (c) { this.channel = { id: c }; return this; } } };
+        }
         m.voice.channel = { id: channelId };
         members.set(discordId, m);
       },

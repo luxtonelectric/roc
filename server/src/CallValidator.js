@@ -69,13 +69,31 @@ export default class CallValidator {
     if (!senderPhone) {
       throw new Error(`Sender phone not found: ${request.senderPhoneId}`);
     }
-    
-    if (!senderPhone.getDiscordId()) {
-      throw new Error(`Sender phone not assigned to Discord authenticated user: ${request.senderPhoneId}`);
-    }
 
-    // Check sender voice connection
-    await this._validateVoiceConnection(senderPhone, 'Sender');
+    // If sender is a shared phone, allow it as long as the initiating admin has been
+    // validated and attached to the request (request.options.originAdminDiscordId).
+    if (typeof senderPhone.isShared === 'function' && senderPhone.isShared && senderPhone.isShared()) {
+      const originAdmin = request.options?.originAdminDiscordId || null;
+      if (!originAdmin) {
+        throw new Error(`Sender phone is shared and origin admin is not specified: ${request.senderPhoneId}`);
+      }
+      // Check that origin admin has a voice channel (so we can move them later)
+      if (!this.bot || typeof this.bot.getUserVoiceChannel !== 'function') {
+        console.warn(chalk.yellow('CallValidator'), 'Skipping Sender voice check: bot.getUserVoiceChannel unavailable');
+      } else {
+        const voiceChannel = await this.bot.getUserVoiceChannel(originAdmin);
+        if (!voiceChannel) {
+          throw new Error(`Origin admin not connected to Discord voice: ${originAdmin}`);
+        }
+      }
+    } else {
+      if (!senderPhone.getDiscordId()) {
+        throw new Error(`Sender phone not assigned to Discord authenticated user: ${request.senderPhoneId}`);
+      }
+
+      // Check sender voice connection
+      await this._validateVoiceConnection(senderPhone, 'Sender');
+    }
 
     // Validate receiver phones based on call type
     if (request.callType === BaseCall.TYPES.P2P) {
@@ -86,11 +104,16 @@ export default class CallValidator {
         throw new Error(`Receiver phone not found: ${receiverPhoneId}`);
       }
       
-      if (!receiverPhone.getDiscordId()) {
-        throw new Error(`Receiver phone not connected to Discord: ${receiverPhoneId}`);
-      }
+      // Shared phones are not assigned to a single Discord user and should be callable
+      if (receiverPhone.isShared && receiverPhone.isShared()) {
+        // No Discord assignment required for shared phones - subscribers will handle receipt
+      } else {
+        if (!receiverPhone.getDiscordId()) {
+          throw new Error(`Receiver phone not connected to Discord: ${receiverPhoneId}`);
+        }
 
-      await this._validateVoiceConnection(receiverPhone, 'Receiver');
+        await this._validateVoiceConnection(receiverPhone, 'Receiver');
+      }
 
       // Prevent self-calling
       if (senderPhone.getId() === receiverPhone.getId()) {
@@ -113,7 +136,7 @@ export default class CallValidator {
         this.phoneManager.getPhoneLocation(request.senderPhoneId) : 
         senderPhone.getLocation();
       
-      if (!senderLocation || !senderLocation.sim || !senderLocation.panel) {
+      if (!senderLocation || !senderLocation.simId || !senderLocation.panelId) {
         throw new Error(`Sender phone location is invalid for REC call: ${request.senderPhoneId}`);
       }
 

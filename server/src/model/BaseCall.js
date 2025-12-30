@@ -183,6 +183,15 @@ export default class BaseCall {
   }
 
   /**
+   * Check if a phone is the sender of this call - base implementation (override in subclasses)
+   * @param {Phone} phone
+   * @returns {boolean}
+   */
+  isSender(phone) {
+    return false;
+  }
+
+  /**
    * Check if a phone is involved in this call
    * Abstract method - must be implemented by subclasses
    * @abstract

@@ -14,6 +14,7 @@ import CallValidator from './CallValidator.js';
 const { TYPES, LEVELS, STATUS } = BaseCall;
 
 /** @typedef {import("./model/phone.js").default} Phone */
+/** @typedef {import("./model/groupcallrequest.js").default} GroupCallRequest */
 /** @typedef {import("./phonemanager.js").default} PhoneManager */
 /** @typedef {import("./bot.js").default} DiscordBot */
 /** @typedef {import("socket.io").Server} Server */
@@ -625,6 +626,25 @@ export default class UnifiedCallManager {
     try {
       // Unified validation pipeline
       this.callValidator.validateInput(request);
+
+      // If the sender is a shared phone, resolve and validate the originating admin (from socket)
+      const senderPhonePre = this.phoneManager.getPhone(request.senderPhoneId);
+      if (senderPhonePre && typeof senderPhonePre.isShared === 'function' && senderPhonePre.isShared && senderPhonePre.isShared()) {
+        const socketId = request.options?.socketId;
+        if (!socketId) throw new Error('Originating socket id required for shared phone sender');
+        const user = this.rocManager?.findUserBySocketId(socketId);
+        if (!user || !this.rocManager?.isAdmin(user.discordId)) throw new Error('Not authorized to originate calls from shared phone');
+        const isSubscribed = typeof senderPhonePre.hasSubscriber === 'function' ? senderPhonePre.hasSubscriber(user.discordId) : false;
+        const isSuperUser = (this.rocManager?.config?.superUsers || []).includes(user.discordId);
+        if (!isSubscribed && !isSuperUser) throw new Error('User not subscribed to shared phone');
+        if (this.bot && typeof this.bot.getUserVoiceChannel === 'function') {
+          const v = await this.bot.getUserVoiceChannel(user.discordId);
+          if (!v) throw new Error('Originating admin not connected to Discord voice');
+        }
+        request.options = request.options || {};
+        request.options.originAdminDiscordId = user.discordId;
+      }
+
       await this.callValidator.validatePhones(request);
       this.callValidator.validatePermissions(request);
       this.callValidator.validateResources(request);
@@ -722,6 +742,11 @@ export default class UnifiedCallManager {
           
         default:
           throw new Error(`Unsupported call type: ${request.callType}`);
+      }
+
+      // Attach per-call origin admin mapping (for shared-phone-originated calls)
+      if (request.options?.originAdminDiscordId) {
+        call.originAdminDiscordId = request.options.originAdminDiscordId;
       }
 
       // Store in requested calls and set up VGCS for group calls
@@ -946,6 +971,20 @@ export default class UnifiedCallManager {
    * @returns {Promise<boolean>} True if successful
    */
   async acceptP2PCall(call, acceptingPhone, socketId) {
+    // If the call was placed to a shared phone and the accepting phone's owner is a subscriber,
+    // replace the receiver with the accepting phone so the call no longer appears in other subscribers' queues.
+    try {
+      const acceptingDiscord = acceptingPhone.getDiscordId();
+      if (acceptingDiscord) {
+        const sharedReceiver = call.getReceivers().find(r => typeof r.isShared === 'function' && r.isShared && r.isShared() && typeof r.hasSubscriber === 'function' && r.hasSubscriber(acceptingDiscord));
+        if (sharedReceiver) {
+          call.setReceiver(acceptingPhone);
+        }
+      }
+    } catch (err) {
+      console.error(chalk.red('UnifiedCallManager'), 'Error while handling shared receiver replacement during accept:', err);
+    }
+
     // Move call from requested to active
     this.requestedCalls.delete(call.id);
     this.activeCalls.set(call.id, call);
@@ -985,7 +1024,12 @@ export default class UnifiedCallManager {
     const allPhones = call.getAllPhones();
     let moveFailed = false;
     for (const phone of allPhones) {
-      const discordId = phone.getDiscordId();
+      let discordId = phone.getDiscordId();
+      // If this phone has no direct discord id and it's the sender, prefer per-call origin admin mapping
+      if (!discordId && call.originAdminDiscordId && call.sender && phone.getId && phone.getId() === call.sender.getId()) {
+        discordId = call.originAdminDiscordId;
+      }
+
       if (discordId) {
         try {
           console.info(chalk.magenta('UnifiedCallManager'), `Moving user ${phone.getId()} (discord=${discordId}) to channel ${call.channel}`);
@@ -1689,7 +1733,11 @@ _finalCallCleanup(call, reason) {
    */
   updatePhoneCallQueues(phones) {
     phones.forEach(phone => {
-      if (phone && phone.getDiscordId()) {
+      if (!phone) return;
+      // If a phone is shared we still need to request queue updates for its subscribers
+      if (typeof phone.isShared === 'function' && phone.isShared && phone.isShared()) {
+        this.requestPhoneQueueUpdate(phone.getId());
+      } else if (phone.getDiscordId()) {
         this.requestPhoneQueueUpdate(phone.getId());
       }
     });
@@ -1702,10 +1750,27 @@ _finalCallCleanup(call, reason) {
   requestPhoneQueueUpdate(phoneId) {
     const phone = this.phoneManager.getPhone(phoneId);
     if (!phone) return;
-    
+
+    // If phone is shared, emit queue updates to each subscriber for their own phones
+    if (typeof phone.isShared === 'function' && phone.isShared && phone.isShared()) {
+      const subscribers = typeof phone.getSubscribers === 'function' ? phone.getSubscribers() : [];
+      subscribers.forEach((discordId) => {
+        const subscriberPhones = this.phoneManager.getPhonesForDiscordId(discordId) || [];
+        // DEBUG: subscriberPhones = subscriberPhones.map(p => p.getId());
+        subscriberPhones.forEach((sp) => {
+          const queue = this.getCallQueueForPhone(sp);
+          this.io.to(discordId).emit('callQueueUpdate', {
+            phoneId: sp.getId(),
+            queue: queue.map(call => call.toEmittable())
+          });
+        });
+      });
+      return;
+    }
+
     const queue = this.getCallQueueForPhone(phone);
     const discordId = phone.getDiscordId();
-    
+
     if (discordId) {
       this.io.to(discordId).emit('callQueueUpdate', {
         phoneId: phoneId,
@@ -1905,7 +1970,7 @@ _finalCallCleanup(call, reason) {
 
   /**
    * Get all active group calls (including REC)
-   * @returns {BaseCall[]} Array of active group calls
+   * @returns {GroupCallRequest[]} Array of active group calls
    */
   getAllActiveGroupCalls() {
     const groupCalls = [];
@@ -2092,6 +2157,8 @@ _finalCallCleanup(call, reason) {
    * @param {BaseCall} call - Call to broadcast update for
    */
   broadcastCallUpdate(call) {
+    // Ensure TS knows about group-specific methods via runtime check; this function expects calls
+    // may be GroupCallRequest instances which implement isSender(phone)
     if (!this.io) {
       console.warn(chalk.yellow('UnifiedCallManager'), 'No socket.io instance available for broadcastCallUpdate');
       return;

@@ -21,6 +21,13 @@ export default class Phone extends iLocatable {
 
   #speedDial = {};
   #trainsAndMobiles = {};
+
+  /** @type {boolean} */
+  #shared = false;
+
+  /** @type {Set<string>} */
+  #subscribers = new Set();
+
   /**
  * 
  * @param {string} id 
@@ -108,7 +115,32 @@ export default class Phone extends iLocatable {
 
   toAdminView() {
     const playerData = this.#user ? this.#user.toSimple() : undefined;
-    return { 'id': this.#id, 'name': this.#name, 'type': this.#type, 'location': super.getLocation(), 'player': playerData }
+    return { id: this.#id, name: this.#name, type: this.#type, location: super.getLocation(), player: playerData, shared: this.isShared(), subscriberCount: this.getSubscribers().length }
+  }
+
+  setShared(value) {
+    this.#shared = Boolean(value);
+  }
+
+  isShared() {
+    return this.#shared;
+  }
+
+  subscribe(discordId) {
+    if (!discordId) return;
+    this.#subscribers.add(discordId);
+  }
+
+  unsubscribe(discordId) {
+    this.#subscribers.delete(discordId);
+  }
+
+  getSubscribers() {
+    return Array.from(this.#subscribers);
+  }
+
+  hasSubscriber(discordId) {
+    return this.#subscribers.has(discordId);
   }
 
   getPhoneBook() {

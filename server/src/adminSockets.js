@@ -110,10 +110,12 @@ export function adminSockets(socket, gameManager, phoneManager, config) {
 
   socket.on("createPhone", function (msg) {
     try {
-      phoneManager.generatePhoneForPerson(msg.number, msg.name, msg.type, msg.location, msg.hidden)
+      // Accept optional shared flag for admin-created phones
+      phoneManager.generatePhoneForPerson(msg.number, msg.name, msg.type, msg.location, msg.hidden, msg.shared)
       gameManager.sendGameUpdateToPlayers();
+      gameManager.updateAdminUI();
     } catch (error) {
-      console.error(chalk.red('ERROR creating phone.'));
+      console.error(chalk.red('ERROR creating phone.'), error);
     }
   });
 
@@ -139,6 +141,52 @@ export function adminSockets(socket, gameManager, phoneManager, config) {
       console.error('ADMIN SOCKET unclaimPhone error');
     }
   })
+
+  // Admin subscription management (admins subscribe/unsubscribe themselves to shared phones)
+  socket.on('getAdminPhones', function(msg, callback) {
+    try {
+      if (!config.superUsers.some(u => u === socket.discordId)) {
+        throw new Error('Not authorized');
+      }
+      const phones = phoneManager.getAdminPhoneList(socket.discordId);
+      callback?.({ success: true, phones });
+    } catch (err) {
+      console.error(chalk.red('adminSockets getAdminPhones'), err);
+      callback?.({ success: false, error: err.message });
+    }
+  });
+
+  socket.on('subscribePhone', function(msg, callback) {
+    try {
+      if (!config.superUsers.some(u => u === socket.discordId)) {
+        throw new Error('Not authorized');
+      }
+      const phone = phoneManager.getPhone(msg.phoneId);
+      if (!phone) throw new Error('Phone not found');
+      phoneManager.subscribePhone(phone, socket.discordId);
+      gameManager.updateAdminUI();
+      callback?.({ success: true });
+    } catch (err) {
+      console.error(chalk.red('adminSockets subscribePhone'), err);
+      callback?.({ success: false, error: err.message });
+    }
+  });
+
+  socket.on('unsubscribePhone', function(msg, callback) {
+    try {
+      if (!config.superUsers.some(u => u === socket.discordId)) {
+        throw new Error('Not authorized');
+      }
+      const phone = phoneManager.getPhone(msg.phoneId);
+      if (!phone) throw new Error('Phone not found');
+      phoneManager.unsubscribePhone(phone, socket.discordId);
+      gameManager.updateAdminUI();
+      callback?.({ success: true });
+    } catch (err) {
+      console.error(chalk.red('adminSockets unsubscribePhone'), err);
+      callback?.({ success: false, error: err.message });
+    }
+  });
 
   socket.on("releasePanel", function (msg) {
     gameManager.releasePanel(msg.player, msg.sim, msg.panel);

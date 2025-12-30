@@ -77,20 +77,42 @@
                 </span>
               </td>
               <td class="px-4 py-3 whitespace-nowrap text-sm font-medium">
-                <button 
-                  v-if="!phone.player"
-                  @click="claimPhone(phone.id)"
-                  class="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
-                >
-                  Claim
-                </button>
-                <button 
-                  v-else 
-                  @click="unclaimPhone(phone.id)"
-                  class="inline-flex items-center px-3 py-1.5 border border-gray-300 text-xs font-medium rounded-md text-red-700 bg-white hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500"
-                >
-                  Unclaim
-                </button>
+                <div class="flex items-center space-x-2">
+                  <div v-if="!phone.shared">
+                    <button 
+                      v-if="!phone.player"
+                      @click="claimPhone(phone.id)"
+                      class="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+                    >
+                      Claim
+                    </button>
+                    <button 
+                      v-else 
+                      @click="unclaimPhone(phone.id)"
+                      class="inline-flex items-center px-3 py-1.5 border border-gray-300 text-xs font-medium rounded-md text-red-700 bg-white hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500"
+                    >
+                      Unclaim
+                    </button>
+                  </div>
+
+                  <div v-if="phone.shared" class="flex items-center space-x-2">
+                    <button
+                      v-if="!isPhoneSubscribed(phone.id)"
+                      @click.prevent="subscribeToPhone(phone.id)"
+                      class="inline-flex items-center px-2 py-1 border border-transparent text-xs font-medium rounded-md text-white bg-green-600 hover:bg-green-700"
+                    >
+                      Subscribe
+                    </button>
+                    <button
+                      v-else
+                      @click.prevent="unsubscribeFromPhone(phone.id)"
+                      class="inline-flex items-center px-2 py-1 border border-gray-300 text-xs font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50"
+                    >
+                      Unsubscribe
+                    </button>
+                    <span class="inline-flex items-center px-2 py-0.5 text-xs font-medium bg-gray-100 text-gray-800 rounded-md">Subs: {{ phone.subscriberCount || 0 }}</span>
+                  </div>
+                </div>
               </td>
               <td class="px-4 py-3 whitespace-nowrap">
                 <div class="flex items-center space-x-2">
@@ -228,6 +250,68 @@ export default {
       }
     )
 
+    // Per-admin subscription map (phoneId -> boolean)
+    const adminSubscriptions = ref({})
+
+    const loadAdminPhones = () => {
+      if (!socketRef.value || !socketRef.value.emit) return;
+      socketRef.value.emit('getAdminPhones', {}, (response) => {
+        if (!response || !response.success) {
+          console.warn('Failed to load admin phones:', response?.error)
+          return
+        }
+        // Build a quick map of subscriptions
+        const subs = {}
+        for (const p of response.phones || []) {
+          subs[p.id] = !!p.isSubscribed
+        }
+        adminSubscriptions.value = subs
+      })
+    }
+
+    // Try to load admin phones on mount / when socket becomes available
+    if (socketRef.value && socketRef.value.connected) {
+      loadAdminPhones()
+    } else if (socketRef.value) {
+      socketRef.value.on && socketRef.value.on('connect', loadAdminPhones)
+    }
+
+    // Refresh subscription map whenever the phones list changes (e.g., new phones created)
+    watch(() => gameState.value.phones, (phones) => {
+      loadAdminPhones()
+    }, { deep: true })
+
+    const isPhoneSubscribed = (phoneId) => {
+      return adminSubscriptions.value[phoneId] || false
+    }
+
+    const subscribeToPhone = (phoneId) => {
+      if (!socketRef.value) return
+      socketRef.value.emit('subscribePhone', { phoneId }, (response) => {
+        if (response && response.success) {
+          adminSubscriptions.value = { ...adminSubscriptions.value, [phoneId]: true }
+          props.showSuccess('Subscribed', `Subscribed to phone ${phoneId}`)
+          // Refresh to pick up updated counts
+          loadAdminPhones()
+        } else {
+          props.showError('Subscription Failed', response?.error || 'Unknown error')
+        }
+      })
+    }
+
+    const unsubscribeFromPhone = (phoneId) => {
+      if (!socketRef.value) return
+      socketRef.value.emit('unsubscribePhone', { phoneId }, (response) => {
+        if (response && response.success) {
+          adminSubscriptions.value = { ...adminSubscriptions.value, [phoneId]: false }
+          props.showSuccess('Unsubscribed', `Unsubscribed from phone ${phoneId}`)
+          loadAdminPhones()
+        } else {
+          props.showError('Unsubscribe Failed', response?.error || 'Unknown error')
+        }
+      })
+    }
+
     // Keep call manager audio setting in sync with prop
     watch(() => props.enableAudio, (val) => {
       callManager.setEnableAudio?.(val)
@@ -326,6 +410,11 @@ export default {
       PreparedCall, // Make PreparedCall available in template
       hasValidLocationForREC,
       placeCall, // Enhanced version using callManager
+      isPhoneSubscribed,
+      subscribeToPhone,
+      unsubscribeFromPhone,
+      adminSubscriptions,
+      loadAdminPhones,
       ...phoneManagement // Spread phone management functionality (excluding the old placeCall)
     }
   },
@@ -350,6 +439,7 @@ export default {
       this.newPhone.name = phoneData.name
       this.newPhone.number = phoneData.number
       this.newPhone.type = phoneData.type
+      this.newPhone.shared = !!phoneData.shared
       
       // Call the createPhone method from composable
       this.createPhone(true) // Reset form after creation

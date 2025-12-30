@@ -22,6 +22,8 @@ export default class CallRequest extends BaseCall {
   sender;
   /** @type {Phone[]} */
   receivers = [];
+  /** @type {string|null} */
+  originAdminDiscordId = null;
 
   /**
    * Create a new CallRequest instance for P2P calls
@@ -99,7 +101,20 @@ export default class CallRequest extends BaseCall {
    */
   isForPhone(phone) {
     if (!phone) return false;
-    return this.receivers.find((r) => r.getId() === phone.getId()) !== undefined;
+    // Direct match
+    if (this.receivers.find((r) => r.getId() === phone.getId()) !== undefined) return true;
+
+    // If any receiver is a shared phone and the provided phone belongs to a subscriber (matching discordId)
+    const discordId = phone.getDiscordId();
+    if (discordId) {
+      for (const r of this.receivers) {
+        if (typeof r.isShared === 'function' && r.isShared && r.isShared()) {
+          if (typeof r.hasSubscriber === 'function' && r.hasSubscriber(discordId)) return true;
+        }
+      }
+    }
+
+    return false;
   }
 
   /**
@@ -110,6 +125,15 @@ export default class CallRequest extends BaseCall {
   isFromPhone(phone) {
     if (!phone) return false;
     return this.sender.getId() === phone.getId();
+  }
+
+  /**
+   * Check if a phone is the sender of this call
+   * @param {Phone} phone
+   * @returns {boolean}
+   */
+  isSender(phone) {
+    return this.isFromPhone(phone);
   }
 
   /**

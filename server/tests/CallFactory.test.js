@@ -155,14 +155,6 @@ describe('CallFactory', () => {
         
         expect(call.receivers).toEqual([mockPhone2, mockPhone3]);
       });
-
-      test('should accept custom level and options', () => {
-        const options = { allowCallWaiting: false };
-        const call = CallFactory.createP2PCall(mockPhone1, mockPhone2, CALL_LEVELS.URGENT, options);
-        
-        expect(call.level).toBe(CALL_LEVELS.URGENT);
-        expect(call.options.allowCallWaiting).toBe(false);
-      });
     });
 
     describe('createGroupCall', () => {
@@ -230,12 +222,10 @@ describe('CallFactory', () => {
         .sender(mockPhone1)
         .receivers(mockPhone2)
         .level(CALL_LEVELS.URGENT)
-        .option('allowCallWaiting', false)
         .build();
 
       expect(call.type).toBe(CALL_TYPES.P2P);
       expect(call.level).toBe(CALL_LEVELS.URGENT);
-      expect(call.options.allowCallWaiting).toBe(false);
     });
 
     test('should build GROUP call using fluent interface', () => {

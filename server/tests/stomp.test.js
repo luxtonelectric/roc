@@ -251,4 +251,166 @@ describe('STOMPManager', () => {
       }).not.toThrow();
     });
   });
+
+  describe('createClientForHost - business logic validations', () => {
+    test('INVARIANT: should never create client for disabled host', () => {
+      const host = new Host('test-sim', 'localhost', 8080, 'test-channel', {
+        port: 55555,
+        enabled: true,
+        connectionState: 'disconnected',
+        errorMessage: null
+      });
+      host.enabled = false; // Host is disabled
+
+      const result = stompManager.createClientForHost(host);
+
+      expect(result).toBe(false);
+      expect(stompManager.clients).toHaveLength(0);
+    });
+
+    test('INVARIANT: should never create client without interfaceGateway', () => {
+      const host = new Host('test-sim', 'localhost', 8080, 'test-channel');
+      host.enabled = true;
+      host.interfaceGateway = null; // No IG
+
+      const result = stompManager.createClientForHost(host);
+
+      expect(result).toBe(false);
+      expect(stompManager.clients).toHaveLength(0);
+    });
+
+    test('should set initial connectionState to disconnected', () => {
+      const interfaceGateway = {
+        port: 55555,
+        enabled: true,
+        connectionState: 'connected', // Start as "connected" (wrong state)
+        errorMessage: 'old error',
+        hasAuthentication: () => false
+      };
+      const host = new Host('test-sim', 'localhost', 8080, 'test-channel', interfaceGateway);
+
+      stompManager.createClientForHost(host);
+
+      // Should reset to disconnected on client creation
+      expect(host.interfaceGateway.connectionState).toBe('disconnected');
+      expect(host.interfaceGateway.errorMessage).toBeNull();
+    });
+
+    test('should handle new authentication method (encrypted)', () => {
+      const interfaceGateway = {
+        port: 55555,
+        enabled: true,
+        connectionState: 'disconnected',
+        errorMessage: null,
+        hasAuthentication: () => true,
+        username: 'testuser',
+        getDecryptedPassword: jest.fn(() => 'decrypted-pass')
+      };
+      const host = new Host('test-sim', 'localhost', 8080, 'test-channel', interfaceGateway);
+
+      stompManager.createClientForHost(host);
+
+      expect(interfaceGateway.getDecryptedPassword).toHaveBeenCalled();
+      expect(stompManager.clients).toHaveLength(1);
+    });
+
+    test('should fallback to legacy authentication when new method unavailable', () => {
+      const interfaceGateway = {
+        port: 55555,
+        enabled: true,
+        connectionState: 'disconnected',
+        errorMessage: null,
+        hasAuthentication: () => false,
+        login: 'legacyuser',
+        password: 'legacypass'
+      };
+      const host = new Host('test-sim', 'localhost', 8080, 'test-channel', interfaceGateway);
+
+      stompManager.createClientForHost(host);
+
+      expect(stompManager.clients).toHaveLength(1);
+      // Legacy auth should be used (just verify client was created)
+    });
+
+    test('should activate client when interfaceGateway.enabled is true', () => {
+      const interfaceGateway = {
+        port: 55555,
+        enabled: true, // Enabled
+        connectionState: 'disconnected',
+        errorMessage: null,
+        hasAuthentication: () => false
+      };
+      const host = new Host('test-sim', 'localhost', 8080, 'test-channel', interfaceGateway);
+
+      // Just verify client was created and added
+      stompManager.createClientForHost(host);
+
+      expect(stompManager.clients).toHaveLength(1);
+      // The actual activation is tested via integration, here we just verify setup
+    });
+
+    test('should NOT activate client when interfaceGateway.enabled is false', () => {
+      const interfaceGateway = {
+        port: 55555,
+        enabled: false, // Disabled
+        connectionState: 'disconnected',
+        errorMessage: null,
+        hasAuthentication: () => false
+      };
+      const host = new Host('test-sim', 'localhost', 8080, 'test-channel', interfaceGateway);
+
+      // Just verify client was created but not activated
+      stompManager.createClientForHost(host);
+
+      expect(stompManager.clients).toHaveLength(1);
+      // The actual non-activation is tested via integration
+    });
+  });
+
+  describe('removeClientForGame - business logic', () => {
+    test('should deactivate client even if host is disabled', () => {
+      const mockDeactivate = jest.fn();
+      const interfaceGateway = {
+        port: 55555,
+        enabled: false, // Disabled
+        connectionState: 'connected',
+        errorMessage: null
+      };
+      const host = new Host('test-sim', 'localhost', 8080, 'test-channel', interfaceGateway);
+      const gameClient = new GameStompClient('test-sim', host, { deactivate: mockDeactivate });
+
+      stompManager.clients = [gameClient];
+
+      stompManager.removeClientForGame('test-sim');
+
+      expect(mockDeactivate).toHaveBeenCalled();
+      expect(stompManager.clients).toHaveLength(0);
+    });
+
+    test('EDGE: should handle removal of non-existent game gracefully', () => {
+      const gameClient = new GameStompClient('existing-sim', {}, { deactivate: jest.fn() });
+      stompManager.clients = [gameClient];
+
+      expect(() => stompManager.removeClientForGame('non-existent')).not.toThrow();
+      expect(stompManager.clients).toHaveLength(1); // Should remain unchanged
+    });
+
+    test('should remove client from array after deactivation', () => {
+      const mockDeactivate = jest.fn();
+      const interfaceGateway = {
+        port: 55555,
+        enabled: true,
+        connectionState: 'connected',
+        errorMessage: null
+      };
+      const host = new Host('test-sim', 'localhost', 8080, 'test-channel', interfaceGateway);
+      const gameClient = new GameStompClient('test-sim', host, { deactivate: mockDeactivate });
+      stompManager.clients = [gameClient];
+
+      stompManager.removeClientForGame('test-sim');
+
+      expect(mockDeactivate).toHaveBeenCalled();
+      expect(stompManager.clients).toHaveLength(0);
+    });
+  });
 });

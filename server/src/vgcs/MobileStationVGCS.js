@@ -42,9 +42,9 @@ export default class MobileStationVGCS {
   /**
    * Start a group call (sender path)
    * @param {string} groupId 
-   * @param {Object} options
-   * @param {boolean} options.immediateSetup - Skip establishment phase
-   * @param {string} options.priority - Call priority level
+   * @param {Object} [options]
+   * @param {boolean} [options.immediateSetup] - Skip establishment phase
+   * @param {string} [options.priority] - Call priority level
    */
   startGroupCall(groupId, { immediateSetup = false, priority = "normal" } = {}) {
     console.log(chalk.yellow('MobileStationVGCS.startGroupCall'), `MS: ${this.id}, GroupId: ${groupId}, State: ${this.state}`);

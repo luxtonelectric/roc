@@ -14,7 +14,7 @@ import CallValidator from './CallValidator.js';
 const { TYPES, LEVELS, STATUS } = BaseCall;
 
 /** @typedef {import("./model/phone.js").default} Phone */
-/** @typedef {import("./model/groupcallrequest.js").default} GroupCallRequest */
+/** @typedef {import("./model/groupcallrequest.js").default} GroupCallRequestType */
 /** @typedef {import("./phonemanager.js").default} PhoneManager */
 /** @typedef {import("./bot.js").default} DiscordBot */
 /** @typedef {import("socket.io").Server} Server */
@@ -868,8 +868,10 @@ export default class UnifiedCallManager {
     result.phones = this.phoneManager.getPhonesForDiscordId(result.discordId) || [];
     
     if (result.phones.length === 0) {
-      result.error = `No phones assigned to user ${result.discordId}`;
-      result.errorType = 'NO_PHONES_ASSIGNED';
+      // Allow users with no assigned phones to proceed - callers may be subscribers with no phones
+      result.warning = `No phones assigned to user ${result.discordId}`;
+      result.warningType = 'NO_PHONES_ASSIGNED';
+      result.isValid = true;
       return result;
     }
 
@@ -910,7 +912,45 @@ export default class UnifiedCallManager {
 
     // Find which of the user's phones is actually in this call
     let phoneInCall = userPhones.find(phone => call.includesPhone(phone));
-    
+
+    // Special-case: subscriber with no assigned phones accepting a P2P call to a shared phone
+    if (!phoneInCall && userPhones.length === 0 && call.type === BaseCall.TYPES.P2P) {
+      const p2p = /** @type {CallRequest} */ (call);
+      const primaryReceiver = p2p.getReceiver();
+      if (primaryReceiver && typeof primaryReceiver.isShared === 'function' && primaryReceiver.isShared && primaryReceiver.isShared()) {
+        // Check subscription
+        const discordId = validation.discordId;
+        if (typeof primaryReceiver.hasSubscriber === 'function' && primaryReceiver.hasSubscriber(discordId)) {
+          // Create a minimal accepting phone stub for the admin (does not persist in PhoneManager)
+          const stubId = `acceptor:${discordId}`;
+          const acceptingPhoneStub = {
+            getId: () => stubId,
+            getDiscordId: () => discordId,
+            toSimple: () => ({ id: stubId, name: `Admin ${discordId}`, type: 'mobile' }),
+            isShared: () => false
+          };
+
+          // Replace the receiver on the call so it no longer appears in other subscribers' queues
+          try {
+            p2p.setReceiver(acceptingPhoneStub);
+          } catch (err) {
+            console.error(chalk.red('UnifiedCallManager'), `Failed to set receiver stub for call ${call.id}:`, err && (err.stack || err));
+          }
+
+          // Accept the call on behalf of the admin
+          console.log(chalk.blue('UnifiedCallManager'), `Special-case: attempting accept on behalf of subscriber ${discordId} for call ${call.id}`);
+          const accepted = await this.acceptP2PCall(call, acceptingPhoneStub, socketId);
+          console.log(chalk.blue('UnifiedCallManager'), `Special-case accept result for ${discordId}: ${accepted}`);
+
+          // Ensure shared phone subscribers are updated (remove the call from shared phone queues)
+          this.updatePhoneCallQueues([primaryReceiver]);
+
+          if (callback) callback(accepted);
+          return accepted;
+        }
+      }
+    }
+
     // For GROUP calls, allow phones to join dynamically even if not originally in the call
     if (!phoneInCall && call.type === BaseCall.TYPES.GROUP) {
       // Use the first available phone for this user to join the group call
@@ -1754,15 +1794,24 @@ _finalCallCleanup(call, reason) {
     // If phone is shared, emit queue updates to each subscriber for their own phones
     if (typeof phone.isShared === 'function' && phone.isShared && phone.isShared()) {
       const subscribers = typeof phone.getSubscribers === 'function' ? phone.getSubscribers() : [];
+      // Queue for the shared phone itself
+      const sharedQueue = this.getCallQueueForPhone(phone).map(call => call.toEmittable());
+
       subscribers.forEach((discordId) => {
         const subscriberPhones = this.phoneManager.getPhonesForDiscordId(discordId) || [];
-        // DEBUG: subscriberPhones = subscriberPhones.map(p => p.getId());
+        // Emit updates for any phones the subscriber owns
         subscriberPhones.forEach((sp) => {
           const queue = this.getCallQueueForPhone(sp);
           this.io.to(discordId).emit('callQueueUpdate', {
             phoneId: sp.getId(),
             queue: queue.map(call => call.toEmittable())
           });
+        });
+
+        // Also emit an update for the shared phone itself so admins without assigned phones see the call
+        this.io.to(discordId).emit('callQueueUpdate', {
+          phoneId: phoneId,
+          queue: sharedQueue
         });
       });
       return;
@@ -1809,22 +1858,37 @@ _finalCallCleanup(call, reason) {
     receivers.forEach(phone => {
       const discordId = phone.getDiscordId();
       console.log(chalk.blue('UnifiedCallManager'), `Notifying phone ${phone.getId()} (discordId: ${discordId}) about call ${call.id}`);
-      
+
+      // Helper to send callData to a discordId (and group notifications where appropriate)
+      const sendToDiscord = (targetDiscordId, callData) => {
+        this.io.to(targetDiscordId).emit('callUpdate', callData);
+        console.log(chalk.green('UnifiedCallManager'), `Sent 'callUpdate' to ${targetDiscordId} for call ${call.id}`);
+        if (call.type === BaseCall.TYPES.GROUP || call.type === BaseCall.TYPES.REC) {
+          this.io.to(targetDiscordId).emit('groupCallInitiated', {
+            type: call.type,
+            groupId: call.id,
+            level: call.level,
+            callData: callData
+          });
+          console.log(chalk.green('UnifiedCallManager'), `Sent 'groupCallInitiated' to ${targetDiscordId} for call ${call.id}`);
+        }
+      };
+
       if (discordId) {
-        // Get base call data
-        const callData = call.toEmittable();
-        
+        // Prepare base call data (mutable for REC customization)
+        let callData = call.toEmittable();
+
         // For REC calls, customize the data per participant
         if (call.type === BaseCall.TYPES.REC) {
           const groupCall = /** @type {GroupCallRequest} */ (call);
           const isSender = groupCall.sender && groupCall.sender.getId() === phone.getId();
-          
+
           // Add REC-specific fields
           callData.isSender = isSender;
           callData.countdown = isSender ? 0 : 5; // No countdown for sender, 5s for recipients
-          
+
           console.log(chalk.blue('UnifiedCallManager'), `REC call: phone ${phone.getId()} isSender=${isSender}, countdown=${callData.countdown}`);
-          
+
           // Auto-accept for sender
           if (isSender) {
             console.log(chalk.green('UnifiedCallManager'), `Auto-accepting REC call for sender ${phone.getId()}`);
@@ -1837,20 +1901,31 @@ _finalCallCleanup(call, reason) {
             });
           }
         }
-        
-        // Send callUpdate event for new call notification - unified with other call updates
-        this.io.to(discordId).emit('callUpdate', callData);
-        console.log(chalk.green('UnifiedCallManager'), `Sent 'callUpdate' to ${discordId} for call ${call.id}`);
-        
-        // Group call specific notifications
-        if (call.type === BaseCall.TYPES.GROUP || call.type === BaseCall.TYPES.REC) {
-          this.io.to(discordId).emit('groupCallInitiated', {
-            type: call.type,
-            groupId: call.id,
-            level: call.level,
-            callData: callData
-          });
-          console.log(chalk.green('UnifiedCallManager'), `Sent 'groupCallInitiated' to ${discordId} for call ${call.id}`);
+
+        // Send callData to the phone's owner
+        sendToDiscord(discordId, callData);
+      } else if (typeof phone.isShared === 'function' && phone.isShared && phone.isShared()) {
+        // For shared phones without a direct Discord ID, notify all subscribers
+        const subs = phone.getSubscribers ? phone.getSubscribers() : [];
+        if (subs && subs.length > 0) {
+          console.log(chalk.blue('UnifiedCallManager'), `Notifying ${subs.length} subscribers of shared phone ${phone.getId()} about call ${call.id}`);
+          for (const sub of subs) {
+            try {
+              // Build per-subscriber callData (REC customization if needed)
+              const callData = call.toEmittable();
+              if (call.type === BaseCall.TYPES.REC) {
+                const groupCall = /** @type {GroupCallRequest} */ (call);
+                const isSender = groupCall.sender && groupCall.sender.getId() === phone.getId();
+                callData.isSender = isSender;
+                callData.countdown = isSender ? 0 : 5;
+              }
+              sendToDiscord(sub, callData);
+            } catch (err) {
+              console.error(chalk.red('UnifiedCallManager'), `Failed to notify subscriber ${sub} for shared phone ${phone.getId()}:`, err && (err.stack || err));
+            }
+          }
+        } else {
+          console.warn(chalk.yellow('UnifiedCallManager'), `Phone ${phone.getId()} has no Discord ID and no subscribers - cannot send call notification`);
         }
       } else {
         console.warn(chalk.yellow('UnifiedCallManager'), `Phone ${phone.getId()} has no Discord ID - cannot send call notification`);
@@ -1973,18 +2048,19 @@ _finalCallCleanup(call, reason) {
    * @returns {GroupCallRequest[]} Array of active group calls
    */
   getAllActiveGroupCalls() {
+    /** @type {GroupCallRequestType[]} */
     const groupCalls = [];
     
-    // Add requested group calls
+    // Add requested group calls (ensure runtime instance type)
     for (const call of this.requestedCalls.values()) {
-      if (call.type === BaseCall.TYPES.GROUP || call.type === BaseCall.TYPES.REC) {
+      if ((call.type === BaseCall.TYPES.GROUP || call.type === BaseCall.TYPES.REC) && (call instanceof GroupCallRequest)) {
         groupCalls.push(call);
       }
     }
     
-    // Add active group calls
+    // Add active group calls (ensure runtime instance type)
     for (const call of this.activeCalls.values()) {
-      if (call.type === BaseCall.TYPES.GROUP || call.type === BaseCall.TYPES.REC) {
+      if ((call.type === BaseCall.TYPES.GROUP || call.type === BaseCall.TYPES.REC) && (call instanceof GroupCallRequest)) {
         groupCalls.push(call);
       }
     }

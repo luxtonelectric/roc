@@ -5,6 +5,7 @@ import { TCPWrapper } from '@stomp/tcp-wrapper';
 import GameStompClient from './model/gameStompClient.js';
 import TrainLocationMessage from './model/trainLocationMessage.js';
 import Host, { InterfaceGateway } from './model/host.js';
+import TrainDescriberMessage from './model/trainDescriberMessage.js';
 /** @typedef {import("./trainManager.js").default} TrainManager */
 /** @typedef {import("./phonemanager.js").default} PhoneManager */
 /** @typedef {import("./ROCManager.js").default} ROCManager */
@@ -100,6 +101,24 @@ export default class STOMPManager {
             }
           } else {
             //console.log('Ignoring train delay message');
+          }
+        }, { ack: 'auto' }
+        );
+        client.subscribe('/topic/TD_ALL_SIG_AREA', (rawMessage) => {
+          const message = JSON.parse(rawMessage.body);
+          //console.log(chalk.yellowBright(`TD_ALL_SIG_AREA message received for ${host.sim}:`), message);
+          if (message.CA_MSG || message.CB_MSG || message.CC_MSG) {
+            const msgBody = message.CA_MSG ?? message.CB_MSG ?? message.CC_MSG;
+            //console.log(`TD_ALL_SIG_AREA:`, rawMessage.headers, message)
+            try {
+              const tdMessage = new TrainDescriberMessage(host.sim, msgBody);
+              //console.log(chalk.yellowBright(`TrainDescriber message ${tdMessage.getMsgType()} received for ${tdMessage.getSimId()} at ${tdMessage.getTime()}: ${tdMessage.getDescr()}`));
+              this.trainManager.handleTrainDescriberMessage(tdMessage);
+            } catch (error) {
+              console.error(chalk.redBright('TD_ALL_SIG_AREA'), JSON.stringify(error, Object.getOwnPropertyNames(error)))
+            }
+          } else {
+            //console.log('Ignoring SG message');
           }
         }, { ack: 'auto' }
         );

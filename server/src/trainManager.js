@@ -2,6 +2,7 @@
 
 /** @typedef {import("./model/trainLocationMessage.js").default} TrainLocationMessage */
 /** @typedef {import("./phonemanager.js").default} PhoneManager */
+/** @typedef {import("./model/trainDescriberMessage.js").default} TrainDescriberMessage */
 
 import chalk from 'chalk';
 import Train from "./model/train.js";
@@ -13,12 +14,16 @@ export default class TrainManager{
   /** @type {Train[]} */
   #trains = [];
 
-  /** @type {PhoneManager} */
-  #phoneManager;
+  /** @type {PhoneManager | null} */
+  #phoneManager = null;
 
-  /** @type {ROCManager} */
-  #gameManager;
+  /** @type {ROCManager | null} */
+  #gameManager = null;
 
+  /**
+   *
+   * @param {PhoneManager} phoneManager
+   */
   setPhoneManager(phoneManager) {
     this.#phoneManager = phoneManager;
   }
@@ -36,7 +41,18 @@ export default class TrainManager{
    * @param {string} location
    */
   getPanelFromLocation(simId, location) {
+    if (!this.#gameManager) {
+      console.error(chalk.red("TrainManager: No game manager set, cannot get panel from location"));
+      return null;
+    }
+
     const sim = this.#gameManager.getSimById(simId);
+
+    if (!sim) {
+      console.error(chalk.red("TrainManager: No sim found for simId", simId));
+      return null;
+    }
+
     if (sim.panels.length === 1) {
       return sim.panels[0].id
     }
@@ -73,11 +89,51 @@ export default class TrainManager{
    * @param {TrainLocationMessage} message 
    */
   addNewTrainFromMessage(message) {
+    if (!this.#phoneManager) {
+      console.error(chalk.red("TrainManager: No phone manager set, cannot add new train"));
+      return;
+    }
+
     const train = new Train(message.getSimId(),message.getUID(),message.getHeadcode());
     const phone = this.#phoneManager.generatePhoneForTrain(train);
     train.setPhone(phone);
     const panel = this.getPanelFromLocation(message.getSimId(), message.getLocation())
     train.setLocation(new Location(message.getSimId(), panel));
     this.#trains.push(train);
+  }
+
+    /**
+   * 
+   * @param {TrainDescriberMessage} message 
+   */
+  handleTrainDescriberMessage(message) {
+    if (!this.#gameManager || !this.#phoneManager) {
+      console.error(chalk.red("TrainManager: Manager missing, cannot handle train describer message"));
+      return;
+    }
+
+    const sim = this.#gameManager.getSimById(message.getSimId());
+    switch(message.getMsgType()) {
+      case 'CB':
+        console.log(chalk.yellowBright(`CB message received for ${message.getSimId()} at ${message.getTime()}: ${message.getDescr()}`));
+        // We filter because headcode may not be unique.
+        const trains = this.#trains.filter(t => t.getHeadcode() === message.getDescr())
+        trains.forEach(train => {
+          if(train.getLocation()?.simId === message.getSimId()) {
+            //Trains is in the sim that sent the message, so we can delete it from the list of trains.
+            this.#trains = this.#trains.filter(t => t !== train);
+            this.#phoneManager.sendPhonebookUpdateToAllUsers();
+          }
+        });
+        break;
+      case 'CA':
+        console.log(chalk.yellowBright(`CA message received for ${message.getSimId()} at ${message.getTime()}: ${message.getDescr()}`));
+        break;
+      case 'CC':
+        console.log(chalk.yellowBright(`CC message received for ${message.getSimId()} at ${message.getTime()}: ${message.getDescr()}`));
+        break;
+      default:
+        console.log(chalk.redBright(`Unhandled message type: ${message.getMsgType()}`));
+    }
   }
 }

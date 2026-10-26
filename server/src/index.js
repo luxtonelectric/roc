@@ -78,6 +78,8 @@ stompManager.setTrainManager (trainManager);
 
 const rocManager = new ROCManager(io, discordBot, phoneManager, stompManager, simulationLoader, configurationManager);
 
+phoneManager.setGameManager(rocManager);
+
 const callManager = new UnifiedCallManager(phoneManager, discordBot, io, rocManager);
 rocManager.setCallManager(callManager);
 rocManager.load();

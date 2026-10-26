@@ -1,29 +1,11 @@
-export default class CbMessage {
-  #simId;
-  #areaId;
-  #from;
-  #descr;
-  #msgType;
-  #time;
+import TrainDescriberMessage from './trainDescriberMessage.js';
 
+export default class CbMessage extends TrainDescriberMessage {
   /**
    * @param {string} simId
    * @param {{CB_MSG: any}} msg
    */
   constructor(simId, msg) {
-    const m = msg.CB_MSG;
-    this.#simId = simId;
-    this.#areaId = m.area_id;
-    this.#from = m.from;
-    this.#descr = m.descr;
-    this.#msgType = m.msg_type;
-    this.#time = m.time;
+    super(simId, msg.CB_MSG);
   }
-
-  getSimId() { return this.#simId; }
-  getAreaId() { return this.#areaId; }
-  getFrom() { return this.#from; }
-  getDescr() { return this.#descr; }
-  getMsgType() { return this.#msgType; }
-  getTime() { return this.#time; }
 }

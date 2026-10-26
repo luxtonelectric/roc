@@ -6,19 +6,33 @@ export default class Simulation {
   id;
   /** @type {Panel[]} */
   panels = [];
+
+  berths = {};
+
+  signals = {};
+
   /** @type {boolean} */
   enabled = true;
   /** @type {boolean} */
   connectionsOpen = true;
   /** @type {string} */
-  name;
+  name = "";
   /** @type {{channel: string; host: string; port: number; interfaceGateway: { connected: boolean; enabled: boolean; }}} */
-  config;
-  
+  config = {
+    channel: "",
+    host: "",
+    port: 0,
+    interfaceGateway: {
+      connected: false,
+      enabled: false
+    }
+  };
+
   /** @type {Map<string, string>} */
-  locationToPanelMap = new Map()
+  locationToPanelMap = new Map();
+
   /** @type {ClockData} */
-  time;
+  time = new ClockData();
 
   /**
    * @param {string} simId
@@ -35,6 +49,9 @@ export default class Simulation {
         sim.locationToPanelMap.set(loc, panelData.id)
       }
     });
+    sim.berths = simData.berths;
+    sim.signals = simData.signals;
+    
     return sim;
   }
 
@@ -53,6 +70,13 @@ export default class Simulation {
    * @returns {string|undefined}
    */
   getPanelByLocation(location) {
-    return this.locationToPanelMap.get(location)
+    // Prefer the reporting-location -> panel map built during fromSimData
+    let panelId = this.locationToPanelMap.get(location);
+    // Fall back to signal/berth metadata, which stores the panel under `panel`
+    if (!panelId) {
+      panelId = this.signals?.[location]?.panel || this.berths?.[location]?.panel;
+    }
+    console.log(chalk.yellowBright(`Found panel ${panelId} for location ${location} in sim ${this.id}`));
+    return panelId;
   }
 }

@@ -8,6 +8,8 @@ import Panel from './model/panel.js';
 import SimulationLoader from './services/SimulationLoader.js';
 import CallGroupLoader from './services/CallGroupLoader.js';
 import User from './model/user.js';
+import ROCManager from './ROCManager.js';
+
 /** @typedef {import("socket.io").Server} Server */
 /** @typedef {import("./model/simulation.js").default} Simulation */
 /** @typedef {import("./model/phonebookentry.js").default} PhonebookEntry */
@@ -34,6 +36,9 @@ export default class PhoneManager {
   /** @type {CallGroupLoader} */
   callGroupLoader;
 
+  /** @type {ROCManager | null} */
+  #gameManager = null;
+
   /**
    * @param {SimulationLoader} simulationLoader The simulation loader service
    * @param {CallGroupLoader} callGroupLoader The call group loader service (optional)
@@ -41,6 +46,14 @@ export default class PhoneManager {
   constructor(simulationLoader, callGroupLoader = null) {
     this.simulationLoader = simulationLoader;
     this.callGroupLoader = callGroupLoader || new CallGroupLoader();
+  }
+
+  /**
+   *
+   * @param {ROCManager} gameManager
+   */
+  setGameManager(gameManager) {
+    this.#gameManager = gameManager;
   }
 
   /**
@@ -125,6 +138,14 @@ export default class PhoneManager {
     phone.setCarrier(train);
     this.phones.push(phone);
     return phone;
+  }
+
+  /**
+   * @param {Train} train 
+   */
+  deletePhoneForTrain(train) {
+    this.phones = this.phones.filter(p => p.getId() !== train.getSUID());
+    this.sendPhonebookUpdateToAllUsers();
   }
 
   /**
@@ -381,10 +402,21 @@ export default class PhoneManager {
     return true;
   }
 
+    /**
+   * @param {string} discordId 
+   * @returns 
+   */
   unassignPhonesForDiscordId(discordId) {
+    if(!this.#gameManager) {
+      console.error(chalk.red("PhoneManager: No game manager set, cannot unassign phones for discordId", discordId));
+      return;
+    }
     const phones = this.getPhonesForDiscordId(discordId);
-    phones.forEach(p => p.setPlayer(null));
-    this.sendPhonebookUpdateToUser(discordId);
+    if(phones.length > 0) {
+      const player = phones[0].getPlayer();
+      phones.forEach(p => p.setPlayer(null));
+      this.sendPhonebookUpdateToUser(player);
+    }
   }
 
   /**
@@ -501,6 +533,18 @@ export default class PhoneManager {
     return this.phones.filter(phone => 
       phone.getId().startsWith(simId + PhoneManager.PHONE_ID_SEPARATOR)
     );
+  }
+
+  sendPhonebookUpdateToAllUsers() {
+    if(!this.#gameManager) {
+      console.error(chalk.red("PhoneManager: No game manager set, cannot update phonebooks"));
+      return;
+    }
+
+    for (const [key,user] of Object.entries(this.#gameManager.users)) {
+      console.log(chalk.blueBright("PhoneManager: Sending phonebook update to user", user.discordId));
+      this.sendPhonebookUpdateToUser(user);
+    }
   }
 
   /**

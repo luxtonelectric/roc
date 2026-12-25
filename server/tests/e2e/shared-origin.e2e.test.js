@@ -12,7 +12,7 @@ import { adminSockets } from '../../src/adminSockets.js';
 import { callSockets } from '../../src/callSockets.js';
 
 describe('Shared phone origin flow (admin places outbound call from shared phone)', () => {
-  let phoneManager, fakeClient, ioMock, bot, roc, ucm, socketA, socketB;
+  let phoneManager, fakeClient, ioMock, bot, roc, ucm, socketA, socketB, socketC, socketR1, socketR2;
 
   beforeEach(async () => {
     const simulationLoaderStub = { loadSimulation: () => null, getSimulationMetadata: () => [] };

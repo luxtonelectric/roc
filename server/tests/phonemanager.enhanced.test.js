@@ -284,6 +284,7 @@ describe('PhoneManager - Enhanced Coverage', () => {
     beforeEach(() => {
       mockSocket = { emit: jest.fn() };
       player = new Player(mockSocket, 'discord456', 'VoiceChannel1');
+      phoneManager.setGameManager({ sims: [] });
     });
 
     test('should unassign all phones for a Discord ID', () => {

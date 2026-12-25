@@ -1,9 +1,11 @@
 {
 	"name": "Feltham",
+	"eras": ["reading"],
 	"panels": [
 		{
 			"id": "reading",
 			"name": "Reading",
+			"era": "reading",
 			"code": "FHR",
 			"neighbours": [
 				{
@@ -17,6 +19,11 @@
 			"name": "Wokingham",
 			"code": "FHW",
 			"neighbours": [
+				{
+					"simId": "reading",
+					"panelId": "reading",
+					"era": { "not": "reading" }
+				},
 				{
 					"simId": "feltham",
 					"panelId": "reading"

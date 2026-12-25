@@ -1,9 +1,12 @@
 {
 	"name": "Doncaster South",
+	"eras": ["1981", "panel2"],
 	"panels": [
 		{
 			"id": "panel2",
 			"name": "Panel 2",
+			"era": "panel2",
+			"code": "DNC",
 			"neighbours": [
 				{
 					"simId": "doncastersouth",
@@ -14,6 +17,7 @@
 		{
 			"id": "panel1n",
 			"name": "Panel 1N",
+			"code": "DN1N",
 			"neighbours": [
 				{
 					"simId": "doncasterstation",
@@ -36,6 +40,7 @@
 		{
 			"id": "panel1s",
 			"name": "Panel 1S",
+			"code": "DN1S",
 			"neighbours": [
 				{
 					"simId": "doncastersouth",
@@ -44,6 +49,15 @@
 				{
 					"simId": "lincoln",
 					"panelId": "swinderby"
+				},
+				{
+					"simId": "lincoln",
+					"panelId": "newark"
+				},
+				{
+					"simId": "lincoln",
+					"panelId": "barkstoneastjn",
+					"era": "1981"
 				},
 				{
 					"simId": "lincoln",

@@ -133,6 +133,8 @@ export default class Host {
   enabled;
   /** @type {InterfaceGateway} */
   interfaceGateway;
+  /** @type {string[]} */
+  eras;
 
   /**
    * @param {string} sim Simulation ID
@@ -183,7 +185,7 @@ export default class Host {
     // Create InterfaceGateway instance
     const interfaceGateway = InterfaceGateway.fromConfig(config.interfaceGateway);
 
-    return new Host(
+    const host = new Host(
       config.sim,
       config.host,
       config.port,
@@ -191,6 +193,8 @@ export default class Host {
       interfaceGateway,
       config.enabled !== undefined ? config.enabled : true
     );
+    if (config.eras) host.eras = config.eras;
+    return host;
   }
 
   /**
@@ -204,7 +208,8 @@ export default class Host {
       port: this.port,
       channel: this.channel,
       interfaceGateway: this.interfaceGateway.toConfig(),
-      enabled: this.enabled
+      enabled: this.enabled,
+      ...(this.eras?.length ? { eras: this.eras } : {})
     };
   }
 

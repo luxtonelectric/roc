@@ -107,6 +107,9 @@ export default class ROCManager {
       host.interfaceGateway.errorMessage = undefined;
       return host;
     });
+
+    // Tell the loader each sim's eras before anything is loaded, including neighbours
+    this.hosts.forEach(host => this.simulationLoader.setActiveEras?.(host.sim, host.eras));
     
     // Only activate enabled games
     this.hosts.filter(host => host.enabled).forEach(host => { this.activateGame(host) }, this);
@@ -223,7 +226,9 @@ export default class ROCManager {
       // Build and validate new host
       let newHost;
       try {
-        newHost = Host.fromConfig(cfg);
+        // Keep the configured eras if the edit doesn't mention them
+        const keptEras = targetSimId === originalSimId ? existingHost.eras : [];
+        newHost = Host.fromConfig({ eras: keptEras, ...cfg });
 
         // Preserve IG state and clear transient fields
         newHost.interfaceGateway.enabled = wasIGEnabled;
@@ -349,6 +354,7 @@ export default class ROCManager {
     }
 
     // Load the simulation data since this is an enabled host
+    this.simulationLoader.setActiveEras?.(hostInstance.sim, hostInstance.eras);
     this.stompManager.createClientForHost(hostInstance);
     const sim = this.getSimData(hostInstance.sim, true) // true to load if not exists
     if (sim) {

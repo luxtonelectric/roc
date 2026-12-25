@@ -1,9 +1,11 @@
 {
 	"name": "North Kent",
+	"eras": ["2017"],
 	"panels": [
 		{
 			"id": "northkent1",
 			"name": "North Kent 1",
+			"code": "NK1",
 			"neighbours": [
 				{
 					"simId": "northkent",
@@ -22,6 +24,7 @@
 		{
 			"id": "northkent2",
 			"name": "North Kent 2",
+			"code": "NK2",
 			"neighbours": [
 				{
 					"simId": "northkent",
@@ -33,7 +36,8 @@
 				},
 				{
 					"simId": "eastkent",
-					"panelId": "cuxton"
+					"panelId": "cuxton",
+					"era": {"not": "2017"}
 				}
 			]
 		}

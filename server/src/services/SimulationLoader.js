@@ -10,6 +10,9 @@ import Simulation from '../model/simulation.js';
 export default class SimulationLoader {
   /** @type {Map<string, Simulation>} */
   #cache = new Map();
+
+  /** @type {Map<string, string[]>} */
+  #eras = new Map();
   
   /** @type {string} */
   #simulationsPath;
@@ -19,6 +22,18 @@ export default class SimulationLoader {
    */
   constructor(simulationsPath = '../../simulations') {
     this.#simulationsPath = simulationsPath;
+  }
+
+  /**
+   * Set which eras are active for a sim, dropping any cached copy if they change
+   * @param {string} simId
+   * @param {string[]} eras
+   */
+  setActiveEras(simId, eras = []) {
+    if (JSON.stringify(this.#eras.get(simId) ?? []) !== JSON.stringify(eras)) {
+      this.#cache.delete(simId);
+    }
+    this.#eras.set(simId, eras);
   }
 
   /**
@@ -57,7 +72,7 @@ export default class SimulationLoader {
 
     try {
       //console.log(chalk.yellow('SimulationLoader'), chalk.green('Loading simulation from disk:'), chalk.white(simId));
-      const simulation = Simulation.fromSimData(simId, simConfig);
+      const simulation = Simulation.fromSimData(simId, simConfig, this.#eras.get(simId) ?? []);
       
       // Cache the loaded simulation
       this.#cache.set(simId, simulation);

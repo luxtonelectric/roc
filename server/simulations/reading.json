@@ -4,6 +4,7 @@
 		{
 			"id": "reading",
 			"name": "Reading Panel",
+			"code": "RD",
 			"neighbours": [
 				{
 					"simId": "swindid",
@@ -16,6 +17,10 @@
 				{
 					"simId": "basingstoke",
 					"panelId": "basingstoke"
+				},
+				{
+					"simId": "feltham",
+					"panelId": "wokingham"
 				},
 				{
 					"simId": "slough",

@@ -161,7 +161,7 @@ export default class PhoneManager {
       return existingPhone;
     }
 
-    const phone = new Phone(phoneId, sim.name + " " + panel.name, Phone.TYPES.FIXED, new Location(sim.id, panel.id))
+    const phone = new Phone(phoneId, panel.code ?? sim.name + " " + panel.name, Phone.TYPES.FIXED, new Location(sim.id, panel.id))
     this.phones.push(phone);
     return phone;
   }

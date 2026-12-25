@@ -1,9 +1,11 @@
 {
 	"name": "Birmingham New Street",
+	"eras": ["walsall2019"],
 	"panels": [
 		{
 			"id": "north",
 			"name": "North",
+			"code": "NSN",
 			"neighbours": [
 				{
 					"simId": "stourbridge",
@@ -23,17 +25,20 @@
 				},
 				{
 					"simId": "walsall",
-					"panelId": "walsall2006"
+					"panelId": "walsall2006",
+					"era": { "not": "walsall2019" }
 				},
 				{
 					"simId": "walsall",
-					"panelId": "bescot"
+					"panelId": "bescot",
+					"era": "walsall2019"
 				}
 			]
 		},
 		{
 			"id": "centre",
 			"name": "Centre",
+			"code": "NSC",
 			"neighbours": [
 				{
 					"simId": "newstreet",
@@ -52,6 +57,7 @@
 		{
 			"id": "south1",
 			"name": "South 1",
+			"code": "NSS1",
 			"neighbours": [
 				{
 					"simId": "newstreet",
@@ -70,6 +76,7 @@
 		{
 			"id": "south2",
 			"name": "South 2",
+			"code": "NSS2",
 			"neighbours": [
 				{
 					"simId": "newstreet",

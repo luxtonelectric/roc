@@ -1,9 +1,11 @@
 {
 	"name": "Central Scotland",
+	"eras": ["sak", "egip"],
 	"panels": [
 		{
 			"id": "duty1",
 			"name": "Cowlairs - Workstation 1",
+			"code": "CS1",
 			"neighbours": [
 				{
 					"simId": "cscot",
@@ -18,6 +20,7 @@
 		{
 			"id": "duty2",
 			"name": "Cowlairs - Workstation 2",
+			"code": "CS2",
 			"neighbours": [
 				{
 					"simId": "cscot",
@@ -40,6 +43,7 @@
 		{
 			"id": "dutygj",
 			"name": "Greenhill Junction",
+			"code": "CSG",
 			"neighbours": [
 				{
 					"simId": "cscot",
@@ -47,7 +51,13 @@
 				},
 				{
 					"simId": "cscot",
-					"panelId": "dutyce"
+					"panelId": "dutycw",
+					"era": { "not": "egip" }
+				},
+				{
+					"simId": "cscot",
+					"panelId": "dutyce",
+					"era": "egip"
 				},
 				{
 					"simId": "cscot",
@@ -56,8 +66,9 @@
 			]
 		},
 		{
-			"id": "dutyce",
-			"name": "Carmuirs East Junction",
+			"id": "dutycw",
+			"name": "Carmuirs West Junction",
+			"era": { "not": "egip" },
 			"neighbours": [
 				{
 					"simId": "cscot",
@@ -65,7 +76,38 @@
 				},
 				{
 					"simId": "cscot",
-					"panelId": "dutyln"
+					"panelId": "dutylj"
+				},
+				{
+					"simId": "cscot",
+					"panelId": "dutyce"
+				}
+			]
+		},
+		{
+			"id": "dutyce",
+			"name": "Carmuirs East Junction",
+			"code": "CSC",
+			"neighbours": [
+				{
+					"simId": "cscot",
+					"panelId": "dutygj",
+					"era": "egip"
+				},
+				{
+					"simId": "cscot",
+					"panelId": "dutycw",
+					"era": { "not": "egip" }
+				},
+				{
+					"simId": "cscot",
+					"panelId": "dutylj",
+					"era": { "not": "egip" }
+				},
+				{
+					"simId": "cscot",
+					"panelId": "dutyln",
+					"era": "egip"
 				},
 				{
 					"simId": "cscot",
@@ -74,26 +116,9 @@
 			]
 		},
 		{
-			"id": "dutyln",
-			"name": "Larbert North",
-			"neighbours": [
-				{
-					"simId": "cscot",
-					"panelId": "dutyce"
-				},
-				{
-					"simId": "cscot",
-					"panelId": "dutysm1"
-				},
-				{
-					"simId": "cscot",
-					"panelId": "dutysm2"
-				}
-			]
-		},
-		{
 			"id": "dutygh",
 			"name": "Grangemouth Junction",
+			"code": "CSH",
 			"neighbours": [
 				{
 					"simId": "cscot",
@@ -112,6 +137,7 @@
 		{
 			"id": "dutyp",
 			"name": "Polmont Junction",
+			"code": "CSP",
 			"neighbours": [
 				{
 					"simId": "cscot",
@@ -130,6 +156,7 @@
 		{
 			"id": "dutyfd",
 			"name": "Fouldubs Junction",
+			"code": "CSF",
 			"neighbours": [
 				{
 					"simId": "cscot",
@@ -138,8 +165,55 @@
 			]
 		},
 		{
-			"id": "dutysm1",
-			"name": "Stirling Middle - South End",
+			"id": "dutylj",
+			"name": "Larbert Junction",
+			"era": { "not": "egip" },
+			"neighbours": [
+				{
+					"simId": "cscot",
+					"panelId": "dutycw"
+				},
+				{
+					"simId": "cscot",
+					"panelId": "dutyce"
+				},
+				{
+					"simId": "cscot",
+					"panelId": "dutyln"
+				}
+			]
+		},
+		{
+			"id": "dutyln",
+			"name": "Larbert North",
+			"code": "CSL",
+			"neighbours": [
+				{
+					"simId": "cscot",
+					"panelId": "dutyce",
+					"era": "egip"
+				},
+				{
+					"simId": "cscot",
+					"panelId": "dutylj",
+					"era": { "not": "egip" }
+				},
+				{
+					"simId": "cscot",
+					"panelId": "dutypj",
+					"era": { "not": "egip" }
+				},
+				{
+					"simId": "cscot",
+					"panelId": "dutysm1",
+					"era": "egip"
+				}
+			]
+		},
+		{
+			"id": "dutypj",
+			"name": "Plean Junction",
+			"era": { "not": "egip" },
 			"neighbours": [
 				{
 					"simId": "cscot",
@@ -147,11 +221,28 @@
 				},
 				{
 					"simId": "cscot",
-					"panelId": "dutysn"
+					"panelId": "dutysm1"
+				}
+			]
+		},
+		{
+			"id": "dutysm1",
+			"name": "Stirling Middle - South End",
+			"code": "CSM1",
+			"neighbours": [
+				{
+					"simId": "cscot",
+					"panelId": "dutyln",
+					"era": "egip"
 				},
 				{
-					"simId": "edinburgh",
-					"panelId": "panel5"
+					"simId": "cscot",
+					"panelId": "dutypj",
+					"era": { "not": "egip" }
+				},
+				{
+					"simId": "cscot",
+					"panelId": "dutysn"
 				},
 				{
 					"simId": "cscot",
@@ -162,10 +253,11 @@
 		{
 			"id": "dutysm2",
 			"name": "Stirling Middle - Kincardine Lines",
+			"code": "CSM2",
 			"neighbours": [
 				{
 					"simId": "cscot",
-					"panelId": "dutyln"
+					"panelId": "dutysm1"
 				},
 				{
 					"simId": "cscot",
@@ -174,16 +266,13 @@
 				{
 					"simId": "edinburgh",
 					"panelId": "panel5"
-				},
-				{
-					"simId": "cscot",
-					"panelId": "dutysm1"
 				}
 			]
 		},
 		{
 			"id": "dutysn",
 			"name": "Stirling North",
+			"code": "CSN",
 			"neighbours": [
 				{
 					"simId": "cscot",
@@ -202,6 +291,7 @@
 		{
 			"id": "dutydb",
 			"name": "Dunblane",
+			"code": "CSD",
 			"neighbours": [
 				{
 					"simId": "cscot",

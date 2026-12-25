@@ -1,9 +1,11 @@
 {
 	"name": "Marylebone",
+	"eras": ["oxfordline", "lul"],
 	"panels": [
 		{
 			"id": "south",
 			"name": "South",
+			"code": "MBS",
 			"neighbours": [
 				{
 					"simId": "marylebone",
@@ -26,6 +28,7 @@
 		{
 			"id": "north",
 			"name": "North",
+			"code": "MBN",
 			"neighbours": [
 				{
 					"simId": "marylebone",
@@ -37,7 +40,8 @@
 				},
 				{
 					"simId": "eastwestrail",
-					"panelId": "claydonjn"
+					"panelId": "claydonjn",
+					"era": "oxfordline"
 				},
 				{
 					"simId": "marylebone",
@@ -45,13 +49,16 @@
 				},
 				{
 					"simId": "oxford",
-					"panelId": "oxford"
+					"panelId": "oxford",
+					"era": "oxfordline"
 				}
 			]
 		},
 		{
 			"id": "lul",
 			"name": "London Underground Metropolitan line",
+			"era": "lul",
+			"code": "MBL",
 			"neighbours": [
 				{
 					"simId": "marylebone",
@@ -66,6 +73,7 @@
 		{
 			"id": "banbury",
 			"name": "Banbury",
+			"code": "MBB",
 			"neighbours": [
 				{
 					"simId": "marylebone",

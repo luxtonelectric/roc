@@ -1,9 +1,11 @@
 {
 	"name": "Cheshire Lines",
+	"eras": ["pre1991"],
 	"panels": [
 		{
 			"id": "greenbank",
 			"name": "Greenbank",
+			"code": "CHG",
 			"neighbours": [
 				{
 					"simId": "chester",
@@ -26,6 +28,7 @@
 		{
 			"id": "plumleywest",
 			"name": "Plumley West",
+			"code": "CHP",
 			"neighbours": [
 				{
 					"simId": "cheshirelines",
@@ -40,6 +43,7 @@
 		{
 			"id": "mobberley",
 			"name": "Mobberley",
+			"code": "CHM",
 			"neighbours": [
 				{
 					"simId": "cheshirelines",
@@ -54,10 +58,16 @@
 		{
 			"id": "deansgatejn",
 			"name": "Deansgate Jn",
+			"code": "CHD",
 			"neighbours": [
 				{
 					"simId": "cheshirelines",
 					"panelId": "mobberley"
+				},
+				{
+					"simId": "manchesterpiccadilly",
+					"panelId": "oxfordroad",
+					"era": "pre1991"
 				},
 				{
 					"simId": "cheshirelines",
@@ -68,6 +78,7 @@
 		{
 			"id": "northendenjn",
 			"name": "Northenden Jn",
+			"code": "CHN",
 			"neighbours": [
 				{
 					"simId": "cheshirelines",

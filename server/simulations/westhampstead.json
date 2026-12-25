@@ -1,13 +1,16 @@
 {
 	"name": "West Hampstead",
+	"eras": ["thameslink"],
 	"panels": [
 		{
 			"id": "panel1",
 			"name": "Panel 1",
+			"code": "WH1",
 			"neighbours": [
 				{
 					"simId": "victoriaeast",
-					"panelId": "panel6"
+					"panelId": "panel6",
+					"era": "thameslink"
 				},
 				{
 					"simId": "westhampstead",
@@ -18,6 +21,7 @@
 		{
 			"id": "panel2",
 			"name": "Panel 2",
+			"code": "WH2",
 			"neighbours": [
 				{
 					"simId": "westhampstead",
@@ -40,6 +44,7 @@
 		{
 			"id": "panel3",
 			"name": "Panel 3",
+			"code": "WH3",
 			"neighbours": [
 				{
 					"simId": "westhampstead",
@@ -54,6 +59,7 @@
 		{
 			"id": "panel4",
 			"name": "Panel 4",
+			"code": "WH4",
 			"neighbours": [
 				{
 					"simId": "westhampstead",

@@ -71,7 +71,7 @@ describe('SimulationLoader', () => {
       const result = loader.loadSimulation('test_sim');
 
       expect(result).toEqual(mockSimulation);
-      expect(Simulation.fromSimData).toHaveBeenCalledWith('test_sim', mockSimConfig);
+      expect(Simulation.fromSimData).toHaveBeenCalledWith('test_sim', mockSimConfig, []);
     });
 
     test('should cache loaded simulation', () => {

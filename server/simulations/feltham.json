@@ -1,9 +1,12 @@
 {
 	"name": "Feltham",
+	"eras": ["reading"],
 	"panels": [
 		{
 			"id": "reading",
 			"name": "Reading",
+			"era": "reading",
+			"code": "FHR",
 			"neighbours": [
 				{
 					"simId": "feltham",
@@ -14,7 +17,13 @@
 		{
 			"id": "wokingham",
 			"name": "Wokingham",
+			"code": "FHW",
 			"neighbours": [
+				{
+					"simId": "reading",
+					"panelId": "reading",
+					"era": { "not": "reading" }
+				},
 				{
 					"simId": "feltham",
 					"panelId": "reading"
@@ -25,13 +34,14 @@
 				},
 				{
 					"simId": "guildford",
-					"panelId": "east"
+					"panelId": "guildford"
 				}
 			]
 		},
 		{
 			"id": "ascot",
 			"name": "Ascot",
+			"code": "FHA",
 			"neighbours": [
 				{
 					"simId": "feltham",
@@ -54,6 +64,7 @@
 		{
 			"id": "staines",
 			"name": "Staines",
+			"code": "FHS",
 			"neighbours": [
 				{
 					"simId": "feltham",
@@ -68,6 +79,7 @@
 		{
 			"id": "hounslow",
 			"name": "Hounslow",
+			"code": "FHH",
 			"neighbours": [
 				{
 					"simId": "feltham",
@@ -90,6 +102,7 @@
 		{
 			"id": "twickenham",
 			"name": "Twickenham",
+			"code": "FHT",
 			"neighbours": [
 				{
 					"simId": "feltham",
@@ -108,6 +121,7 @@
 		{
 			"id": "strawberryhill",
 			"name": "Strawberry Hill",
+			"code": "FHL",
 			"neighbours": [
 				{
 					"simId": "feltham",
@@ -122,6 +136,7 @@
 		{
 			"id": "barnes",
 			"name": "Barnes",
+			"code": "FHB",
 			"neighbours": [
 				{
 					"simId": "feltham",

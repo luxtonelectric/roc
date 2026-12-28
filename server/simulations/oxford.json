@@ -9,11 +9,11 @@
 			"neighbours": [
 				{
 					"simId": "marylebone",
-					"panelId": "north"
+					"panelId": "banbury"
 				},
 				{
 					"simId": "marylebone",
-					"panelId": "banbury",
+					"panelId": "bicesteroxford",
 					"era": "2016"
 				},
 				{

@@ -11,8 +11,14 @@
 					"panelId": "north"
 				},
 				{
+					"simId": "marylebone",
+					"panelId": "bicesteroxford",
+					"era": "oxfordline"
+				},
+				{
 					"simId": "oxford",
-					"panelId": "oxford"
+					"panelId": "oxford",
+					"era": { "not": "oxfordline" }
 				},
 				{
 					"simId": "eastwestrail",

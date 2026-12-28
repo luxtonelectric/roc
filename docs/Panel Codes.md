@@ -388,6 +388,7 @@ Reserved codes:
 | MS | Manchester South | Manchester South |
 | MC | Macclesfield |  |
 | MBB | Banbury | Marylebone |
+| MBO | Bicester-Oxford |  |
 | MBS | Marylebone South |  |
 | MBN | Marylebone North |  |
 | MBL | LUL Area | |

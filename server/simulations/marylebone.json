@@ -40,16 +40,15 @@
 				},
 				{
 					"simId": "eastwestrail",
-					"panelId": "claydonjn",
-					"era": "oxfordline"
+					"panelId": "claydonjn"
 				},
 				{
 					"simId": "marylebone",
 					"panelId": "banbury"
 				},
 				{
-					"simId": "oxford",
-					"panelId": "oxford",
+					"simId": "marylebone",
+					"panelId": "bicesteroxford",
 					"era": "oxfordline"
 				}
 			]
@@ -82,6 +81,22 @@
 				{
 					"simId": "leamington",
 					"panelId": "leamington"
+				},
+				{
+					"simId": "oxford",
+					"panelId": "oxford"
+				}
+			]
+		},
+		{
+			"id": "bicesteroxford",
+			"name": "Bicester - Oxford",
+			"code": "MBO",
+			"era": "oxfordline",
+			"neighbours": [
+				{
+					"simId": "marylebone",
+					"panelId": "north"
 				},
 				{
 					"simId": "oxford",
